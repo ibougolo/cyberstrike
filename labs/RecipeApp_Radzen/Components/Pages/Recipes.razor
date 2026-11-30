@@ -1,0 +1,199 @@
+@*
+Nom : Ahmet Ibrahima Diene
+Numéro étudiant : 300157381
+Cours : INF1083 - Laboratoire : Interfaces Razor avec Radzen
+*@
+
+@page "/recipes"
+@using RecipeApp.Models
+@using RecipeApp.Services
+@inject IRecipeService RecipeService
+@inject NotificationService NotificationService
+@inject DialogService DialogService
+
+<PageTitle>Recettes</PageTitle>
+
+<RadzenStack Gap="20px">
+    <RadzenText Text="Gestionnaire de recettes"
+                TextStyle="TextStyle.H3" />
+
+    <RadzenRow Gap="20px">
+        <RadzenColumn Size="12" SizeMD="4">
+            <RadzenCard>
+                <RadzenText Text="Nouvelle recette" TextStyle="TextStyle.H5" />
+
+                <RadzenTemplateForm TItem="RecipeFormModel"
+                                    Data="@formModel"
+                                    Submit="@AddRecipe">
+                    <RadzenStack Gap="14px">
+                        <RadzenFormField Text="Nom" Variant="Variant.Outlined">
+                            <ChildContent>
+                                <RadzenTextBox Name="Name"
+                                               @bind-Value="formModel.Name"
+                                               Style="width:100%" />
+                            </ChildContent>
+                            <Helper>
+                                <RadzenDataAnnotationValidator Component="Name" />
+                            </Helper>
+                        </RadzenFormField>
+
+                        <RadzenFormField Text="Temps en minutes"
+                                         Variant="Variant.Outlined">
+                            <ChildContent>
+                                <RadzenNumeric Name="CookingTime" TValue="int"
+                                               @bind-Value="formModel.CookingTime"
+                                               Style="width:100%" />
+                            </ChildContent>
+                            <Helper>
+                                <RadzenDataAnnotationValidator Component="CookingTime" />
+                            </Helper>
+                        </RadzenFormField>
+
+                        <RadzenDropDown TValue="string"
+                                        Data="@categories"
+                                        @bind-Value="formModel.Category"
+                                        Style="width:100%" />
+
+                        <RadzenButton Text="Ajouter"
+                                      Icon="add"
+                                      ButtonType="ButtonType.Submit"
+                                      Disabled="@isSaving" />
+                    </RadzenStack>
+                </RadzenTemplateForm>
+            </RadzenCard>
+        </RadzenColumn>
+
+        <RadzenColumn Size="12" SizeMD="8">
+            <RadzenCard>
+                <RadzenText Text="Recettes" TextStyle="TextStyle.H5" />
+
+                <RadzenTextBox Value="@search"
+                               @oninput="@(e => search = e.Value?.ToString() ?? string.Empty)"
+                               Placeholder="Filtrer par nom..."
+                               Style="width:100%; margin-bottom:12px" />
+
+                @if (recipes.Count == 0)
+                {
+                    <RadzenAlert Severity="AlertSeverity.Info"
+                                 AllowClose="false"
+                                 Text="Aucune recette à afficher." />
+                }
+                else
+                {
+                    <RadzenDataGrid TItem="Recipe"
+                                    Data="@FilteredRecipes"
+                                    AllowFiltering="true"
+                                    AllowSorting="true"
+                                    AllowPaging="true"
+                                    PageSize="5"
+                                    Responsive="true">
+                        <Columns>
+                            <RadzenDataGridColumn TItem="Recipe"
+                                Property="Name" Title="Nom" />
+                            <RadzenDataGridColumn TItem="Recipe"
+                                Property="CookingTime" Title="Minutes" />
+                            <RadzenDataGridColumn TItem="Recipe"
+                                Title="Action" Filterable="false" Sortable="false">
+                                <Template Context="recipe">
+                                    <RadzenButton Icon="delete"
+                                        ButtonStyle="ButtonStyle.Danger"
+                                        Size="ButtonSize.Small"
+                                        Click="@(() => DeleteRecipe(recipe.Id))" />
+                                </Template>
+                            </RadzenDataGridColumn>
+                        </Columns>
+                    </RadzenDataGrid>
+                }
+            </RadzenCard>
+        </RadzenColumn>
+    </RadzenRow>
+</RadzenStack>
+
+@code {
+    private RecipeFormModel formModel = new();
+    private bool isSaving;
+    private string search = string.Empty;
+
+    private readonly string[] categories =
+        ["Déjeuner", "Repas", "Dessert", "Collation"];
+
+    private List<Recipe> recipes = [];
+
+    private IEnumerable<Recipe> FilteredRecipes =>
+        string.IsNullOrWhiteSpace(search)
+            ? recipes
+            : recipes.Where(r => r.Name.Contains(
+                search, StringComparison.OrdinalIgnoreCase));
+
+    protected override void OnInitialized()
+    {
+        RefreshRecipes();
+    }
+
+    private void AddRecipe(RecipeFormModel validModel)
+    {
+        isSaving = true;
+
+        try
+        {
+            RecipeService.AddRecipe(new Recipe
+            {
+                Name = validModel.Name.Trim(),
+                CookingTime = validModel.CookingTime
+            });
+
+            formModel = new RecipeFormModel();
+            RefreshRecipes();
+
+            NotificationService.Notify(
+                NotificationSeverity.Success,
+                "Recette ajoutée",
+                "La liste a été mise à jour.");
+        }
+        catch (Exception ex)
+        {
+            NotificationService.Notify(
+                NotificationSeverity.Error,
+                "Erreur",
+                ex.Message);
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private async Task DeleteRecipe(Guid id)
+    {
+        bool? confirmed = await DialogService.Confirm(
+            "Supprimer cette recette?",
+            "Confirmation",
+            new ConfirmOptions { OkButtonText = "Oui", CancelButtonText = "Non" });
+
+        if (confirmed != true)
+            return;
+
+        try
+        {
+            RecipeService.DeleteRecipe(id);
+            RefreshRecipes();
+
+            NotificationService.Notify(
+                NotificationSeverity.Info,
+                "Recette supprimée",
+                "La recette a été retirée.");
+        }
+        catch (Exception ex)
+        {
+            NotificationService.Notify(
+                NotificationSeverity.Error,
+                "Suppression impossible",
+                ex.Message);
+        }
+    }
+
+    private void RefreshRecipes()
+    {
+        recipes = RecipeService.GetRecipes();
+    }
+}

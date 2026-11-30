@@ -1,0 +1,13 @@
+@*
+Nom : Ahmet Ibrahima Diene
+Numéro étudiant : 300157381
+Cours : INF1083 - Semaine 10 : Services dans Blazor
+*@
+
+@page "/recipe-count"
+@using RecipeApp.Services
+@inject IRecipeService RecipeService
+
+<PageTitle>Nombre de recettes</PageTitle>
+<h1>Nombre de recettes</h1>
+<p>@RecipeService.GetRecipes().Count recette(s)</p>

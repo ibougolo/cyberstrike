@@ -1,0 +1,73 @@
+@*
+Nom : Ahmet Ibrahima Diene
+Numéro étudiant : 300157381
+Cours : INF1083 - Semaine 10 : Services dans Blazor
+*@
+
+@page "/recipes"
+@using RecipeApp.Models
+@using RecipeApp.Services
+@inject IRecipeService RecipeService
+
+<PageTitle>Recettes</PageTitle>
+<h1>Recettes</h1>
+
+<div class="mb-4">
+    @if (!string.IsNullOrEmpty(error))
+    {
+        <div class="alert alert-danger">@error</div>
+    }
+
+    <label for="name">Nom</label>
+    <input id="name" class="form-control" @bind="newName" />
+
+    <label for="time" class="mt-2">Temps de cuisson</label>
+    <input id="time" class="form-control" type="number"
+           @bind="newCookingTime" />
+
+    <button class="btn btn-primary mt-3" @onclick="Add">
+        Ajouter
+    </button>
+</div>
+
+@foreach (Recipe recipe in RecipeService.GetRecipes())
+{
+    <div class="card card-body mb-2">
+        <strong>@recipe.Name</strong>
+        <span>@recipe.CookingTime minutes</span>
+        <button class="btn btn-sm btn-danger mt-2"
+                @onclick="() => Delete(recipe.Id)">
+            Supprimer
+        </button>
+    </div>
+}
+
+@code {
+    private string newName = string.Empty;
+    private int newCookingTime = 15;
+    private string error = string.Empty;
+
+    private void Add()
+    {
+        if (string.IsNullOrWhiteSpace(newName) || newCookingTime <= 0)
+        {
+            error = "Entrez un nom et un temps valide.";
+            return;
+        }
+
+        RecipeService.AddRecipe(new Recipe
+        {
+            Name = newName.Trim(),
+            CookingTime = newCookingTime
+        });
+
+        newName = string.Empty;
+        newCookingTime = 15;
+        error = string.Empty;
+    }
+
+    private void Delete(Guid id)
+    {
+        RecipeService.DeleteRecipe(id);
+    }
+}

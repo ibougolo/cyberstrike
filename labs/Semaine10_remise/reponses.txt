@@ -1,0 +1,88 @@
+Nom : Ahmet Ibrahima Diene
+Numéro étudiant : 300157381
+Cours : INF1083 - Semaine 10 : Gestionnaire de recettes avec services Blazor
+Projet : RecipeApp, Blazor Web App .NET 8, interactivité Server (globale)
+
+------------------------------------------------------------
+Fichiers créés ou modifiés
+------------------------------------------------------------
+Models/Recipe.cs                     (nouveau) modèle Id, Name, CookingTime
+Services/IRecipeService.cs           (nouveau) contrat GetRecipes, AddRecipe, DeleteRecipe
+Services/RecipeService.cs            (nouveau) implémentation en mémoire (3 recettes)
+Program.cs                           (modifié) builder.Services.AddScoped<IRecipeService, RecipeService>();
+Components/Pages/Recipes.razor       (nouveau) route /recipes, @inject IRecipeService, ajout et suppression
+Components/Pages/RecipeCount.razor   (nouveau) défi : route /recipe-count
+Components/Layout/NavMenu.razor      (modifié) liens Recettes et Nombre de recettes
+
+------------------------------------------------------------
+Séparation entre la page et le service
+------------------------------------------------------------
+Recipes.razor s'occupe seulement de l'interface : afficher les recettes, lire la
+saisie, valider le nom et le temps, et réagir aux clics. Elle ne connaît pas la
+liste interne. RecipeService conserve les recettes et exécute l'ajout et la
+suppression. La page dépend du contrat IRecipeService, et Program.cs choisit
+l'implémentation RecipeService avec AddScoped. Une autre page (RecipeCount.razor)
+peut donc réutiliser les mêmes données sans copier de code.
+
+------------------------------------------------------------
+Tests (réalisés dans le navigateur)
+------------------------------------------------------------
+A Ouvrir /recipes                        -> OK : Pizza, Pasta, Soup
+B Ajouter une recette (Tacos, 25)        -> OK : Tacos apparaît
+C Supprimer une recette (Pasta)          -> OK : Pasta disparaît
+D Aller sur une autre page puis revenir  -> OK : Pizza, Soup, Tacos (liste du circuit conservée)
+E Ouvrir une fenêtre privée              -> OK : nouvelle liste initiale Pizza, Pasta, Soup
+F Données invalides                      -> OK : nom vide refusé, temps -5 refusé,
+                                            message « Entrez un nom et un temps valide. »
+Défi /recipe-count -> OK : après les changements, la page affiche « 3 recette(s) »,
+   le même nombre que /recipes dans le même circuit.
+
+------------------------------------------------------------
+Checkpoints
+------------------------------------------------------------
+- Id, Name et CookingTime appartiennent au modèle parce qu'ils décrivent une
+  recette, pas l'affichage. Le même modèle sert à la page et au service.
+- Responsabilités qui doivent quitter Recipes.razor : conserver la liste et
+  ajouter / supprimer des recettes.
+- Méthode de l'interface non implémentée : en ajoutant FindRecipe(Guid) à
+  IRecipeService sans l'écrire dans RecipeService, le compilateur affiche
+  l'erreur CS0535 (RecipeService n'implémente pas le membre de l'interface).
+  J'ai ensuite annulé le changement.
+- Singleton serait risqué : une seule instance pour toute l'application, donc
+  tous les utilisateurs verraient et modifieraient la même liste personnelle.
+- /recipes et /recipe-count voient la même liste parce que, avec AddScoped,
+  Blazor donne la même instance de RecipeService à tous les composants d'un
+  même circuit.
+
+------------------------------------------------------------
+Questions de compréhension
+------------------------------------------------------------
+1. Pourquoi déplacer la liste hors du composant?
+Pour séparer l'interface des données. Si la liste reste dans la page, chaque
+autre page doit copier la liste et les méthodes. Dans un service, plusieurs
+pages réutilisent la même logique.
+
+2. Quel rôle joue IRecipeService?
+C'est le contrat : il dit quelles opérations sont disponibles (GetRecipes,
+AddRecipe, DeleteRecipe) sans dire comment elles sont faites. La page dépend
+de ce contrat, pas d'une classe précise.
+
+3. Que signifie le deux-points dans RecipeService : IRecipeService?
+Il signifie que la classe RecipeService implémente l'interface IRecipeService.
+Elle promet d'écrire toutes ses méthodes, sinon le compilateur donne une erreur.
+
+4. Comment Blazor sait-il quelle implémentation fournir?
+Grâce à l'inscription dans Program.cs :
+builder.Services.AddScoped<IRecipeService, RecipeService>();
+Quand une page demande IRecipeService avec @inject, Blazor crée ou réutilise
+un RecipeService.
+
+5. Pourquoi Scoped convient-il à ce laboratoire?
+Scoped donne une instance par circuit, donc par utilisateur connecté. Toutes
+les pages d'un même utilisateur partagent la même liste, mais deux
+utilisateurs (ou une fenêtre privée) ont chacun leur propre liste.
+
+6. Quel code devrait changer pour utiliser une base de données?
+Il faudrait écrire une nouvelle classe, par exemple SqlRecipeService :
+IRecipeService, qui lit et écrit dans la base, puis changer seulement la ligne
+AddScoped dans Program.cs. Les pages Razor n'ont pas besoin de changer.

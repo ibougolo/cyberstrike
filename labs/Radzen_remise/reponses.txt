@@ -1,0 +1,84 @@
+Nom : Ahmet Ibrahima Diene
+Numéro étudiant : 300157381
+Cours : INF1083 - Laboratoire : Interfaces Razor avec Radzen
+Projet : RecipeApp (copie de la semaine 10), Blazor Web App .NET 8, interactivité Server
+Paquet : Radzen.Blazor 12.2.1 (dernière version qui prend en charge .NET 8)
+
+------------------------------------------------------------
+Fichiers créés ou modifiés
+------------------------------------------------------------
+RecipeApp.csproj                     (modifié) paquet Radzen.Blazor
+Components/_Imports.razor            (modifié) @using Radzen et @using Radzen.Blazor
+Program.cs                           (modifié) builder.Services.AddRadzenComponents();
+Components/App.razor                 (modifié) <RadzenTheme Theme="material" /> et script Radzen.Blazor.js
+Components/Layout/MainLayout.razor   (modifié) <RadzenComponents @rendermode="InteractiveServer" />
+Models/RecipeFormModel.cs            (nouveau) modèle du formulaire avec validations
+Components/Pages/Recipes.razor       (réécrit) formulaire Radzen, grille, notifications,
+                                     confirmation de suppression et filtre rapide
+Le service (IRecipeService, RecipeService) n'a pas changé : aucune logique de
+stockage n'a été déplacée dans la page.
+
+------------------------------------------------------------
+Checkpoints
+------------------------------------------------------------
+- RecipeService ne contient aucun composant Radzen parce que son rôle est de
+  gérer les données. Il doit rester indépendant de l'interface : on pourrait
+  changer Radzen pour une autre bibliothèque sans toucher au service.
+- La règle de validation appartient au modèle : les annotations [Required],
+  [StringLength] et [Range] sont dans RecipeFormModel, et le formulaire les lit
+  avec RadzenDataAnnotationValidator.
+- Soumission vide puis valide : avec un nom vide, Submit n'est pas appelé et le
+  service n'est pas appelé; avec des valeurs valides, la recette est ajoutée.
+- Suppression : avec la confirmation, le service est appelé seulement après « Oui ».
+
+Problème rencontré et corrigé :
+- Pour le filtre rapide, @bind-Value:event="oninput" sur RadzenTextBox causait
+  une erreur (ChangeEventArgs ne peut pas être converti en string). J'utilise
+  plutôt Value="@search" avec un gestionnaire @oninput qui met à jour search,
+  ce qui filtre la grille à chaque lettre tapée.
+
+------------------------------------------------------------
+Tests (réalisés dans le navigateur)
+------------------------------------------------------------
+A Soumettre un nom vide        -> OK : « Le nom est obligatoire. », aucune ligne ajoutée
+B Temps égal à 0               -> OK : « Le temps doit être entre 1 et 600 minutes. », refusé
+C Ajouter une recette valide   -> OK : notification « Recette ajoutée » et nouvelle ligne Tacos
+D Trier par minutes            -> OK : Pasta 20, Tacos 25, Pizza 30, Soup 45
+E Filtrer par nom (« pi »)     -> OK : seule Pizza reste
+F Supprimer puis annuler       -> OK : la recette reste; après « Oui » elle disparaît
+                                  avec la notification « Recette supprimée »
+G Réduire la fenêtre (420 px)  -> OK : le formulaire est au-dessus de la grille
+Liste vide                      -> OK : RadzenAlert « Aucune recette à afficher. »
+
+Captures : capture_large.png (écran large) et capture_etroit.png (écran étroit).
+
+------------------------------------------------------------
+Questions de compréhension
+------------------------------------------------------------
+1. Pourquoi la page utilise-t-elle RecipeFormModel?
+Parce que les valeurs en cours de saisie ne sont pas encore une vraie recette.
+RecipeFormModel contient les règles de validation et n'a pas d'Id. Une Recipe
+est créée et envoyée au service seulement après une soumission valide.
+
+2. Quel rôle joue Name dans un champ Radzen validé?
+Name relie le champ à son validateur. RadzenDataAnnotationValidator
+Component="Name" sait ainsi quel champ vérifier et où afficher le message.
+
+3. Pourquoi RefreshRecipes est-elle appelée après une opération?
+Parce que GetRecipes retourne une copie de la liste. Après un ajout ou une
+suppression, la page doit redemander la liste au service pour que la grille
+affiche les données à jour.
+
+4. Quelle logique doit rester dans IRecipeService?
+La logique des données : conserver les recettes, les retourner, en ajouter et
+en supprimer. Le service ne doit rien savoir de Radzen ni de l'affichage.
+
+5. Pourquoi le bouton est-il désactivé pendant isSaving?
+Pour empêcher l'utilisateur de cliquer plusieurs fois pendant l'enregistrement,
+ce qui pourrait ajouter la même recette en double. Ça montre aussi qu'une
+action est en cours.
+
+6. Comment RadzenColumn rend-il la page responsive?
+Size="12" fait prendre toute la largeur à chaque colonne sur un petit écran,
+donc le formulaire et la grille se placent l'un sous l'autre. À partir d'un
+écran moyen, SizeMD="4" et SizeMD="8" les mettent côte à côte (4 et 8 colonnes).

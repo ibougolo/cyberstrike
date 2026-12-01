@@ -69,7 +69,8 @@ if ((Get-GPInheritance $dom.DistinguishedName).GpoLinks.DisplayName -notcontains
 # ---- Partie 3, etapes 6 et 7 : C:\WPImage partage en Lecture ----
 New-Item -Path "C:\WPImage" -ItemType Directory -Force | Out-Null
 if (-not (Get-SmbShare -Name "WPImage" -ErrorAction SilentlyContinue)) {
-  New-SmbShare -Name "WPImage" -Path "C:\WPImage" -FullAccess "S-1-5-32-544" | Out-Null
+  $adm = (New-Object System.Security.Principal.SecurityIdentifier "S-1-5-32-544").Translate([System.Security.Principal.NTAccount]).Value
+  New-SmbShare -Name "WPImage" -Path "C:\WPImage" -FullAccess $adm | Out-Null
   Write-Host "Partage WPImage cree" -F Green
 }
 "profinf1085","profinf1084","profinf1084_1" | ForEach-Object {

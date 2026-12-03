@@ -1,0 +1,16 @@
+<RadzenStack Gap="10px" AlignItems="AlignItems.Stretch">
+    <div class="flex gap-2 items-center">
+        <RadzenTextBox @bind-Value="Line.Name" Placeholder="Ingredient" Style="width: 240px" />
+        <RadzenNumeric @bind-Value="Line.Qty.Amount" Min="0" Max="10000" Style="width: 120px" />
+        <RadzenDropDown @bind-Value="Line.Qty.Unit" Data="Enum.GetValues<Unit>()" Style="width: 160px" />
+        <RadzenTextBox @bind-Value="Line.Notes" Placeholder="Notes" Style="width: 200px" />
+        <RadzenButton Icon="delete" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" Click="RemoveRequested" />
+    </div>
+</RadzenStack>
+
+@code {
+    [Parameter] public IngredientLine Line { get; set; } = new();
+    [Parameter] public EventCallback OnRemove { get; set; }
+
+    Task RemoveRequested() => OnRemove.InvokeAsync();
+}

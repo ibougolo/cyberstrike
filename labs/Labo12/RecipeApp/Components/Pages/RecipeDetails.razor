@@ -1,0 +1,115 @@
+@page "/recipes/{id:guid}"
+@inject IRecipeService RecipeService
+@inject IRequestService RequestService
+@inject IChatService ChatService
+
+<PageTitle>Recipe</PageTitle>
+
+@if (recipe is null)
+{
+    <RadzenAlert Severity="AlertSeverity.Warning" Summary="Not found" />
+}
+else
+{
+    <RadzenCard>
+        <div class="flex justify-between items-start">
+            <div>
+                <h2>@recipe.Title</h2>
+                <p>@recipe.Description</p>
+                <p><b>Servings:</b> @recipe.Servings</p>
+            </div>
+        </div>
+
+        <h3>Ingredients</h3>
+        <ul>
+            @foreach (var ing in recipe.Ingredients.OrderBy(i => i.Name))
+            {
+                <li>@ing.Qty.Amount @ing.Qty.Unit @ing.Name@(string.IsNullOrWhiteSpace(ing.Notes) ? "" : $" ({ing.Notes})")</li>
+            }
+        </ul>
+
+        <h3>Steps</h3>
+        <ol>
+            @foreach (var s in recipe.Steps.OrderBy(s => s.Order))
+            {
+                <li>@s.Text</li>
+            }
+        </ol>
+    </RadzenCard>
+    <br /><br />
+    <RadzenButton Icon="favorite" Text="Je veux cette recette" ButtonStyle="ButtonStyle.Primary" Click="AddRequest" />
+    <RadzenButton Icon="restaurant" Text="Suggérer un accompagnement" ButtonStyle="ButtonStyle.Secondary"
+                  IsBusy="@isAsking" BusyText="Envoi..." Click="Suggest" class="ml-2" />
+
+    @if (!string.IsNullOrWhiteSpace(error))
+    {
+        <RadzenAlert Severity="AlertSeverity.Danger" AllowClose="false" class="mt-3">@error</RadzenAlert>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(suggestion))
+    {
+        <RadzenCard class="mt-3">
+            <h4>Suggestion de l’assistant</h4>
+            <p style="white-space: pre-wrap">@suggestion</p>
+        </RadzenCard>
+    }
+}
+
+@code {
+    [Parameter] public Guid id { get; set; }
+    Recipe? recipe;
+    bool isAsking;
+    string suggestion = string.Empty;
+    string error = string.Empty;
+
+    protected override void OnParametersSet()
+    {
+        recipe = RecipeService.Get(id);
+    }
+
+    protected void AddRequest()
+    {
+        if (recipe is null) return;
+        RequestService.AddRequest(recipe.Id, "student");
+    }
+
+    async Task Suggest()
+    {
+        if (recipe is null) return;
+
+        isAsking = true;
+        error = string.Empty;
+        suggestion = string.Empty;
+
+        try
+        {
+            string ingredients = string.Join(", ", recipe.Ingredients.Select(i => i.Name));
+
+            ChatRequest request = new()
+            {
+                Message = $"Je prépare la recette « {recipe.Title} » avec : {ingredients}. "
+                        + "Propose un accompagnement simple.",
+                ExtraInstructions = "Réponds en trois phrases maximum."
+            };
+
+            ChatResponse response = await ChatService.AskAsync(request);
+            suggestion = response.Answer;
+        }
+        catch (HttpRequestException)
+        {
+            error = "Impossible de joindre l’API. Vérifiez la connexion Internet.";
+        }
+        catch (TaskCanceledException)
+        {
+            error = "Le délai d’attente est dépassé. Réessayez.";
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+        }
+        finally
+        {
+            isAsking = false;
+        }
+    }
+}

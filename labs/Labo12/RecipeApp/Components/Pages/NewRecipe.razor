@@ -1,0 +1,119 @@
+@page "/recipes/new"
+@inject IRecipeService RecipeService
+@inject Radzen.NotificationService Notify
+@inject NavigationManager Navigation
+
+<PageTitle>New Recipe</PageTitle>
+
+<RadzenCard>
+    <EditForm Model="@model" OnValidSubmit="Save">
+        <DataAnnotationsValidator />
+
+        <RadzenStack Orientation="Orientation.Vertical" Gap="12px" AlignItems="AlignItems.Start">
+            <RadzenTextBox @bind-Value="model.Title" Placeholder="Title" Style="width: 360px" />
+            <ValidationMessage For="() => model.Title" />
+
+            <RadzenTextArea @bind-Value="model.Description" Placeholder="Description" Rows="3" Style="width: 360px" />
+
+            <div class="flex gap-4 items-center">
+                <label>Servings</label>
+                <RadzenNumeric @bind-Value="model.Servings" Min="1" Max="48" Style="width: 160px" />
+            </div>
+
+            <div>
+                <label class="font-semibold">Tags</label>
+                <div class="flex gap-2 items-center flex-wrap">
+                    @foreach (var t in model.Tags)
+                    {
+                        <div class="tag-item">
+                            <RadzenBadge BadgeStyle="BadgeStyle.Primary"
+                                         Text="@t" />
+                            <RadzenButton Icon="close"
+                                          Class="ml-1 text-danger cursor-pointer"
+                                          Style="cursor:pointer"
+                                          Click="@(() => RemoveTag(t))" />
+                        </div>
+                    }
+                    <RadzenTextBox @bind-Value="tagInput" Placeholder="Add tag" Style="width: 160px" />
+                    <RadzenButton Icon="add" Text="Add" Click="AddTag" ButtonStyle="ButtonStyle.Secondary" />
+                </div>
+            </div>
+
+            <div>
+                <h4>Ingredients</h4>
+                <RadzenButton Icon="add" Text="Add ingredient" Click="AddIngredient" class="mb-2" />
+                @if (model.Ingredients.Count == 0)
+                {
+                    <RadzenAlert Severity="AlertSeverity.Info" Summary="No ingredients yet" />
+                }
+                else
+                {
+                    @foreach (var ing in model.Ingredients)
+                    {
+                        <IngredientEditor Line="ing" OnRemove="@(() => RemoveIngredient(ing))" />
+                    }
+                }
+            </div>
+
+            <div>
+                <h4>Steps</h4>
+                <RadzenButton Icon="add" Text="Add step" Click="AddStep" class="mb-2" />
+                <ol>
+                    @foreach (var s in model.Steps.OrderBy(s => s.Order).ToList())
+                    {
+                        <li class="flex gap-2 items-start mb-1">
+                            <span class="w-8">@s.Order.</span>
+                            <RadzenTextArea @bind-Value="s.Text" Rows="2" Style="width: 600px" />
+                            <RadzenButton Icon="delete" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small"
+                                          Click="@(() => RemoveStep(s))" />
+                        </li>
+                    }
+                </ol>
+            </div>
+
+            <div class="mt-4 flex gap-2">
+                <RadzenButton Icon="save" Text="Save" ButtonStyle="ButtonStyle.Primary" ButtonType="ButtonType.Submit" />
+                <RadzenButton Icon="cancel" Text="Cancel" ButtonStyle="ButtonStyle.Light"
+                              Click="@(() => Navigation.NavigateTo("/"))" />
+            </div>
+        </RadzenStack>
+    </EditForm>
+</RadzenCard>
+
+@code {
+    Recipe model = new();
+    string tagInput = string.Empty;
+
+    void AddTag()
+    {
+        if (string.IsNullOrWhiteSpace(tagInput)) return;
+        if (model.Tags.Count >= 5)
+        {
+            Notify.Notify(NotificationSeverity.Warning, "Limit", "Maximum 5 tags.");
+            return;
+        }
+        model.Tags.Add(tagInput.Trim());
+        tagInput = string.Empty;
+    }
+
+    void RemoveTag(string t) => model.Tags.Remove(t);
+
+    void AddIngredient() => model.Ingredients.Add(new IngredientLine());
+    void RemoveIngredient(IngredientLine ing) => model.Ingredients.Remove(ing);
+
+    void AddStep()
+    {
+        var order = (model.Steps.Count == 0) ? 1 : model.Steps.Max(s => s.Order) + 1;
+        model.Steps.Add(new InstructionStep { Order = order, Text = string.Empty });
+    }
+
+    void RemoveStep(InstructionStep step) => model.Steps.Remove(step);
+
+    void Save()
+    {
+        // La page ne garde rien : elle confie la recette au service.
+        RecipeService.Add(model);
+        Notify.Notify(NotificationSeverity.Success, "Saved", $"{model.Title} created.");
+        Navigation.NavigateTo("/");
+    }
+}

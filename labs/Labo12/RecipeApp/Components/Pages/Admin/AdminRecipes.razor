@@ -1,0 +1,39 @@
+@page "/admin/recipes"
+@inject IRecipeService RecipeService
+@inject Radzen.NotificationService Notify
+
+<PageTitle>Administration - Recettes</PageTitle>
+
+<RadzenCard>
+    <h3>Gestion des recettes</h3>
+
+    <RadzenDataGrid Data="@recipes" TItem="Recipe">
+        <Columns>
+            <RadzenDataGridColumn Property="Title" Title="Titre" />
+            <RadzenDataGridColumn Property="Description" Title="Description" />
+            <RadzenDataGridColumn Title="Actions">
+                <Template Context="r">
+                    <RadzenButton Icon="visibility" Text="Voir" Size="ButtonSize.Small" Click="@(() => View(r))" />
+                    <RadzenButton Icon="delete" Text="Supprimer" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small"
+                                  Click="@(() => Delete(r))" />
+                </Template>
+            </RadzenDataGridColumn>
+        </Columns>
+    </RadzenDataGrid>
+</RadzenCard>
+
+@code {
+    List<Recipe> recipes = new();
+
+    protected override void OnInitialized() => recipes = RecipeService.GetAll();
+
+    void View(Recipe r)
+        => Notify.Notify(NotificationSeverity.Info, "Recette", $"Visualisation : {r.Title}");
+
+    void Delete(Recipe r)
+    {
+        RecipeService.Delete(r.Id);
+        recipes = RecipeService.GetAll();
+        Notify.Notify(NotificationSeverity.Success, "Suppression", $"{r.Title} supprimée.");
+    }
+}

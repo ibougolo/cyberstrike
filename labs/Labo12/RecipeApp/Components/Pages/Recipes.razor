@@ -1,0 +1,69 @@
+@page "/"
+@inject IRecipeService RecipeService
+@inject NavigationManager Navigation
+@inject Radzen.NotificationService Notify
+
+<PageTitle>Recipes</PageTitle>
+
+<RadzenCard>
+    <div class="flex justify-between items-center">
+        <h3 class="text-lg font-semibold">Recipes</h3>
+
+        <div class="flex gap-2">
+            <RadzenButton Icon="add" Text="New" ButtonStyle="ButtonStyle.Primary"
+                          Click="@(() => Navigation.NavigateTo("/recipes/new"))" />
+            <RadzenButton Icon="refresh" Text="Reload" ButtonStyle="ButtonStyle.Secondary"
+                          Click="Reload" />
+        </div>
+    </div>
+
+    <RadzenDataGrid Data="@recipes" TItem="Recipe"
+                    AllowPaging="true" PageSize="10"
+                    RowDoubleClick="@(args => View(args.Data))">
+        <Columns>
+            <RadzenDataGridColumn TItem="Recipe" Property="Title" Title="Title" />
+            <RadzenDataGridColumn TItem="Recipe" Property="Description" Title="Description" />
+            <RadzenDataGridColumn TItem="Recipe" Property="Servings" Title="Servings" Width="120px" />
+            <RadzenDataGridColumn TItem="Recipe" Title="Actions" Context="r" Width="220px">
+                <Template Context="r">
+                    <RadzenButton Icon="visibility" Size="ButtonSize.Small" Text="View"
+                                  Click="@(() => View(r))" />
+                    <RadzenButton Icon="delete" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Danger"
+                                  class="ml-2" Text="Delete" Click="@(() => Delete(r))" />
+                </Template>
+            </RadzenDataGridColumn>
+        </Columns>
+    </RadzenDataGrid>
+</RadzenCard>
+
+@code {
+    List<Recipe> recipes = new();
+
+    protected override void OnInitialized()
+    {
+        Reload();
+    }
+
+    void Reload()
+    {
+        recipes = RecipeService.GetAll();
+        Notify.Notify(NotificationSeverity.Info, "Loaded", $"{recipes.Count} recipe(s) loaded.");
+        StateHasChanged();
+    }
+
+    void View(Recipe r) => Navigation.NavigateTo($"/recipes/{r.Id}");
+
+    void Delete(Recipe r)
+    {
+        var ok = RecipeService.Delete(r.Id);
+        if (ok)
+        {
+            Reload();
+            Notify.Notify(NotificationSeverity.Success, "Deleted", $"{r.Title} removed.");
+        }
+        else
+        {
+            Notify.Notify(NotificationSeverity.Warning, "Not found", "Could not delete the recipe.");
+        }
+    }
+}

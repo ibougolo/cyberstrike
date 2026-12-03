@@ -1,0 +1,44 @@
+@page "/admin"
+@inject IRecipeService RecipeService
+@inject IRequestService RequestService
+
+<PageTitle>Admin Dashboard</PageTitle>
+
+<RadzenCard>
+    <h3>Panneau d’administration</h3>
+
+    <div class="flex gap-4 flex-wrap">
+        <RadzenCard Style="width: 240px;">
+            <h4>Total de recettes</h4>
+            <p>@RecipeService.GetAll().Count</p>
+        </RadzenCard>
+
+        <RadzenCard Style="width: 240px;">
+            <h4>Total de requêtes</h4>
+            <p>@RequestService.GetAll().Count</p>
+        </RadzenCard>
+    </div>
+
+    <RadzenChart Style="height:300px; width:600px">
+        <RadzenColumnSeries Data="@chartData"
+                            CategoryProperty="RecipeTitle"
+                            ValueProperty="RequestCount"
+                            Title="Demandes par recette" />
+        <RadzenCategoryAxis Padding="20" />
+        <RadzenValueAxis />
+    </RadzenChart>
+</RadzenCard>
+
+@code {
+    private List<RecipeRequestStat> chartData = new();
+
+    protected override void OnInitialized()
+    {
+        var recipes = RecipeService.GetAll();
+        chartData = recipes.Select(r => new RecipeRequestStat
+        {
+            RecipeTitle = r.Title,
+            RequestCount = RequestService.GetCountForRecipe(r.Id)
+        }).ToList();
+    }
+}

@@ -1,0 +1,30 @@
+@page "/admin/requests"
+@inject IRequestService RequestService
+@inject IRecipeService RecipeService
+
+<PageTitle>Requêtes de recettes</PageTitle>
+
+<RadzenCard>
+    <h3>Demandes reçues</h3>
+
+    <RadzenDataGrid Data="@requests" TItem="RecipeRequest">
+        <Columns>
+            <RadzenDataGridColumn Property="RequestedBy" Title="Demandeur" />
+            <RadzenDataGridColumn Property="RequestedOn" Title="Date" />
+            <RadzenDataGridColumn Title="Recette">
+                <Template Context="r">
+                    @RecipeService.Get(r.RecipeId)?.Title
+                </Template>
+            </RadzenDataGridColumn>
+        </Columns>
+    </RadzenDataGrid>
+</RadzenCard>
+
+@code {
+    List<RecipeRequest> requests = new();
+
+    protected override void OnInitialized()
+    {
+        requests = RequestService.GetAll();
+    }
+}

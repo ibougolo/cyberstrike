@@ -1,0 +1,82 @@
+@page "/chatgpt"
+@inject IChatService ChatService
+
+<PageTitle>Mini ChatGPT</PageTitle>
+
+<RadzenCard>
+    <h3>Mini ChatGPT</h3>
+
+    <RadzenStack Orientation="Orientation.Vertical" Gap="12px" AlignItems="AlignItems.Start">
+        <label for="question" class="font-semibold">Votre question</label>
+        <RadzenTextArea @bind-Value="question" Name="question" Rows="4" Style="width: 600px" />
+
+        <label for="instructions" class="font-semibold">Instructions supplémentaires</label>
+        <RadzenTextBox @bind-Value="extraInstructions" Name="instructions"
+                       Placeholder="Ex. Réponds en cinq phrases" Style="width: 600px" />
+
+        <RadzenButton Text="Envoyer" Icon="send" ButtonStyle="ButtonStyle.Primary"
+                      IsBusy="@isLoading" BusyText="Envoi..." Click="Ask" />
+    </RadzenStack>
+
+    @if (!string.IsNullOrWhiteSpace(error))
+    {
+        <RadzenAlert Severity="AlertSeverity.Danger" AllowClose="false" class="mt-3">@error</RadzenAlert>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(answer))
+    {
+        <RadzenCard class="mt-3">
+            <h4>Réponse</h4>
+            <p style="white-space: pre-wrap">@answer</p>
+        </RadzenCard>
+    }
+</RadzenCard>
+
+@code {
+    private string question = string.Empty;
+    private string extraInstructions = string.Empty;
+    private string answer = string.Empty;
+    private string error = string.Empty;
+    private bool isLoading;
+
+    private async Task Ask()
+    {
+        if (string.IsNullOrWhiteSpace(question))
+        {
+            error = "Écrivez une question.";
+            return;
+        }
+
+        isLoading = true;
+        error = string.Empty;
+        answer = string.Empty;
+
+        try
+        {
+            ChatRequest request = new()
+            {
+                Message = question,
+                ExtraInstructions = extraInstructions
+            };
+
+            ChatResponse response = await ChatService.AskAsync(request);
+            answer = response.Answer;
+        }
+        catch (HttpRequestException)
+        {
+            error = "Impossible de joindre l’API. Vérifiez la connexion Internet.";
+        }
+        catch (TaskCanceledException)
+        {
+            error = "Le délai d’attente est dépassé. Réessayez.";
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+}

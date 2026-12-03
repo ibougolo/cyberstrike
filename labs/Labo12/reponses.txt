@@ -1,0 +1,136 @@
+Nom : Ahmet Ibrahima Diene
+Numéro étudiant : 300157381
+Cours : INF1083 - Laboratoire 12 : Services et Mini ChatGPT avec Blazor
+Projet : RecipeApp, Blazor Web App .NET 9, interactivité Server globale,
+         sans pages d'exemple, Radzen.Blazor 8.1.8
+
+------------------------------------------------------------
+Contenu du projet
+------------------------------------------------------------
+Models (9)   : Unit, Quantity, IngredientLine, InstructionStep, Recipe,
+               RecipeRequest, RecipeRequestStat, ChatRequest, ChatResponse
+Services (6) : IRecipeService, RecipeService, IRequestService, RequestService,
+               IChatService, OpenAiChatService
+Program.cs   : AddSingleton<IRecipeService, RecipeService>,
+               AddSingleton<IRequestService, RequestService>,
+               AddHttpClient("OpenAI", ...), AddScoped<IChatService, OpenAiChatService>
+Pages        : Recipes (/), RecipeDetails (/recipes/{id}), NewRecipe (/recipes/new),
+               IngredientEditor (composant), Admin/AdminDashboard (/admin),
+               Admin/AdminRecipes (/admin/recipes), Admin/AdminRequests (/admin/requests),
+               ChatGpt (/chatgpt)
+La clé API n'est écrite nulle part : le service la lit dans la variable
+d'environnement OPENAI_API_KEY.
+
+------------------------------------------------------------
+Partie A - Tests (réalisés dans le navigateur)
+------------------------------------------------------------
+A Ouvrir l'accueil            -> OK : « Spaghetti aglio e olio », notification « 1 recipe(s) loaded. »
+B New + Save                  -> OK : « Omelette aux fines herbes » (2 ingrédients, 2 étapes);
+                                 liste en ordre alphabétique : Omelette, puis Spaghetti
+C View                        -> OK : ingrédients (Ciboulette, Oeufs) et 2 étapes affichés
+D 2 clics « Je veux cette recette » puis /admin/requests
+                              -> OK : 2 lignes, demandeur « student », recette Omelette
+E /admin                      -> OK : 2 recettes, 2 requêtes, le graphique montre la recette demandée
+F Supprimer Spaghetti puis /admin/recipes
+                              -> OK : la recette a disparu dans les deux pages
+G Save sans titre             -> OK : refusé, message « The Title field is required. »
+H Fenêtre privée              -> OK : les mêmes recettes apparaissent (Singleton partagé)
+
+------------------------------------------------------------
+Partie B - Tests de la page /chatgpt
+------------------------------------------------------------
+A Question vide               -> OK : « Écrivez une question. », aucun appel HTTP
+B Clé absente                 -> OK : « OPENAI_API_KEY est absente. », aucun secret affiché
+C Explique JSON en une phrase -> À FAIRE avec la clé du cours (statut 200 attendu)
+D Même question, « cinq phrases maximum » -> À FAIRE avec la clé du cours
+E Clé invalide (apiKey + "x") -> À FAIRE avec la clé du cours (« La clé API est invalide. »)
+F Connexion coupée            -> OK : « Impossible de joindre l’API. Vérifiez la connexion Internet. »
+
+Statut observé au débogage (point d'arrêt après SendAsync) : response.StatusCode = ________
+
+Observation à remettre (même question, seules les instructions changent)
+Essai | Instruction supplémentaire       | Différence observée
+1     | (aucune)                         | ________________________________
+2     | Réponds en cinq phrases maximum  | ________________________________
+
+Partie C - Suggestion d'accompagnement : À FAIRE avec la clé du cours (capture).
+
+------------------------------------------------------------
+Trajet complet : page, service, HTTP, API, JSON, réponse
+------------------------------------------------------------
+L'utilisateur écrit sa question dans ChatGpt.razor. La page crée un ChatRequest
+et appelle ChatService.AskAsync. OpenAiChatService vérifie la question, lit la
+clé dans OPENAI_API_KEY, crée un objet anonyme (model, instructions, input) que
+JsonContent.Create transforme en JSON, puis envoie POST /v1/responses avec
+l'en-tête Authorization: Bearer. L'API OpenAI retourne un statut HTTP et un corps
+JSON. Le service vérifie d'abord le statut (401, 400, 429, autres erreurs), puis
+lit le JSON pour extraire le texte output_text et retourne un ChatResponse. La
+page affiche la réponse, ou le message d'erreur préparé par le service.
+
+------------------------------------------------------------
+Checkpoints
+------------------------------------------------------------
+- RecipeRequest garde seulement RecipeId : on évite de copier toute la recette.
+  Si la recette change, la demande pointe toujours vers la bonne recette, et on
+  la retrouve avec RecipeService.Get(id).
+- Méthode ajoutée à IRecipeService sans implémentation : le compilateur donne
+  l'erreur CS0535 (RecipeService n'implémente pas le membre de l'interface).
+- GetAll retourne ToList() : la page reçoit une copie et ne peut pas ajouter ni
+  retirer d'éléments directement dans la liste interne du service.
+- Après A6, l'application n'affiche encore aucune recette parce qu'aucune page
+  n'injecte ni n'utilise le service : les pages sont ajoutées en A7.
+- Recipes.razor et AdminRecipes.razor affichent la même liste parce qu'elles
+  reçoivent la même instance Singleton de RecipeService.
+- Dans IChatService, Task<ChatResponse> (et le nom AskAsync) indique une opération
+  asynchrone qui peut prendre du temps : un appel réseau.
+- ChatRequest (Message, ExtraInstructions) appartient à la requête; ChatResponse
+  (Answer) appartient à la réponse.
+
+------------------------------------------------------------
+Questions de compréhension
+------------------------------------------------------------
+1. Pourquoi la liste des recettes est-elle dans RecipeService plutôt que dans Recipes.razor?
+Pour que toutes les pages utilisent les mêmes données au même endroit. Si la
+liste était dans la page, chaque autre page (admin, détails) devrait la copier
+avec ses méthodes. La page s'occupe seulement de l'affichage.
+
+2. Quel rôle joue une interface comme IRecipeService ou IChatService?
+C'est un contrat : elle dit quelles opérations existent sans dire comment elles
+sont faites. Les pages dépendent du contrat, donc on peut changer
+l'implémentation (par exemple une base de données ou un autre fournisseur d'IA)
+sans modifier les pages.
+
+3. Comment Blazor sait-il quelle classe fournir pour @inject IChatService ChatService?
+Grâce à l'inscription dans Program.cs :
+builder.Services.AddScoped<IChatService, OpenAiChatService>();
+Blazor crée un OpenAiChatService et lui fournit aussi IHttpClientFactory, inscrit
+par AddHttpClient.
+
+4. Pourquoi Singleton pour les services de recettes et Scoped pour le service de clavardage?
+Les recettes et les demandes forment un catalogue partagé : tous les utilisateurs
+et l'administration doivent voir les mêmes données, donc une seule instance
+(Singleton). Le service de clavardage ne conserve aucune donnée partagée; une
+instance par circuit (Scoped) suffit.
+
+5. Pourquoi utilise-t-on POST pour envoyer la question? Pourquoi attend-on 200 OK plutôt que 201 Created?
+POST sert à soumettre des données pour obtenir un résultat. L'API ne crée pas
+une ressource durable avec une adresse à retourner, elle répond simplement à la
+demande, donc elle retourne 200 OK. 201 Created serait utilisé si le serveur
+créait une nouvelle ressource et donnait son emplacement.
+
+6. Quel objet C# devient le corps JSON de la requête? Pourquoi faut-il vérifier le statut avant de lire le corps?
+L'objet anonyme payload (model, instructions, input), sérialisé par
+JsonContent.Create. On vérifie le statut d'abord parce qu'en cas d'erreur (401,
+400, 429...) le corps n'a pas la structure output / output_text : le lire
+causerait une autre erreur, et le message serait incompréhensible.
+
+7. Quelle responsabilité appartient à la page Blazor? Laquelle appartient au service?
+La page : recueillir la question, afficher le chargement, la réponse ou le
+message d'erreur. Le service : valider la question, lire la clé, construire le
+JSON, envoyer la requête HTTP, interpréter le statut et extraire le texte.
+
+8. Pourquoi la clé API doit-elle rester sur le serveur?
+Parce qu'elle donne accès à l'API et que son usage est facturé. Si elle était
+dans le code, Git, une capture ou le navigateur, n'importe qui pourrait la
+copier et l'utiliser. Sur le serveur, dans une variable d'environnement, elle
+n'est jamais envoyée au navigateur.
